@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart POS & Inventory System - MD Refreshments</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col md:flex-row overflow-x-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm"></div>
+
+    <!-- Mobile Top Navigation Header -->
+    <header class="md:hidden bg-slate-900 text-white p-4 flex justify-between items-center sticky top-0 z-40 shadow-md">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-600 text-white p-2 rounded-lg shadow-sm flex items-center justify-center">
+                <i class="fa-solid fa-glass-water text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-white text-base leading-none">MD Refreshments</h1>
+                <span class="text-[10px] text-indigo-400 font-medium">Smart POS & OpEx</span>
+            </div>
+        </div>
+        <button onclick="toggleMobileMenu()" class="p-2 text-slate-300 hover:text-white focus:outline-none" aria-label="Toggle Navigation">
+            <i class="fa-solid fa-bars text-xl" id="mobile-menu-icon"></i>
+        </button>
+    </header>
+
+    <!-- Mobile Slide-out Menu Backdrop -->
+    <div id="mobile-menu-backdrop" onclick="toggleMobileMenu()" class="fixed inset-0 bg-slate-900/60 z-40 hidden md:hidden transition-opacity"></div>
+
+    <!-- Sidebar Navigation (Responsive Drawer on Mobile, Fixed Sidebar on Desktop) -->
+    <aside id="sidebar-nav" class="fixed md:static top-0 left-0 bottom-0 z-50 w-64 bg-slate-900 text-slate-300 flex flex-col justify-between shrink-0 shadow-xl transition-transform duration-300 -translate-x-full md:translate-x-0 h-full">
+        <div>
+            <!-- Brand Header -->
+            <div class="p-5 flex items-center gap-3 border-b border-slate-800">
+                <div class="bg-indigo-600 text-white p-2.5 rounded-xl shadow-md flex items-center justify-center">
+                    <i class="fa-solid fa-glass-water text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-white text-lg tracking-tight leading-none">MD Refreshments</h1>
+                    <span class="text-xs text-indigo-400 font-medium">Smart Inventory & COGS</span>
+                </div>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="p-3 space-y-1">
+                <button onclick="switchTab('pos'); closeMobileMenu();" id="nav-pos" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 bg-indigo-600 text-white shadow-md">
+                    <i class="fa-solid fa-cash-register w-5 text-center"></i> Register / POS
+                </button>
+                <button onclick="switchTab('inventory'); closeMobileMenu();" id="nav-inventory" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 hover:bg-slate-800 text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-boxes-stacked w-5 text-center"></i> Ingredients Stock
+                    <span id="low-stock-badge" class="ml-auto hidden bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs px-2 py-0.5 rounded-full font-semibold">0</span>
+                </button>
+                <button onclick="switchTab('expenses'); closeMobileMenu();" id="nav-expenses" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 hover:bg-slate-800 text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-receipt w-5 text-center"></i> Manual Expenses
+                </button>
+                <button onclick="switchTab('products'); closeMobileMenu();" id="nav-products" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 hover:bg-slate-800 text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-book-open w-5 text-center"></i> Products & Recipes
+                </button>
+                <button onclick="switchTab('analytics'); closeMobileMenu();" id="nav-analytics" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-200 hover:bg-slate-800 text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-chart-line w-5 text-center"></i> COGS & Analytics
+                </button>
+            </nav>
+        </div>
+
+        <!-- Footer Quick Stats -->
+        <div class="p-4 border-t border-slate-800 bg-slate-950/40 text-xs space-y-2">
+            <div class="flex justify-between items-center text-slate-400">
+                <span>Database Status:</span>
+                <span class="text-emerald-400 font-medium flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Active
+                </span>
+            </div>
+            <button onclick="resetToDefaults()" class="w-full text-slate-500 hover:text-rose-400 transition-colors text-left text-xs pt-1 border-t border-slate-800/80 flex items-center justify-between">
+                <span>Reset Tracker Data</span>
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 bg-slate-100 flex flex-col min-h-0 w-full overflow-hidden relative">
+        
+        <!-- TAB 1: POS REGISTER -->
+        <section id="tab-pos" class="tab-content flex flex-col md:flex-row h-full w-full overflow-hidden">
+            <!-- Mobile Toggle Sub-Header (Product vs Cart view on Mobile) -->
+            <div class="md:hidden flex border-b border-slate-200 bg-white">
+                <button onclick="switchPosView('products')" id="pos-view-products-btn" class="flex-1 py-3 text-center text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600">
+                    <i class="fa-solid fa-grid-2 mr-1"></i> Products Catalog
+                </button>
+                <button onclick="switchPosView('cart')" id="pos-view-cart-btn" class="flex-1 py-3 text-center text-sm font-semibold border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cart-shopping"></i> Cart
+                    <span id="mobile-cart-badge" class="bg-indigo-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+                </button>
+            </div>
+
+            <!-- Products Catalog Column -->
+            <div id="pos-products-col" class="flex-1 flex flex-col h-full overflow-hidden border-r border-slate-200">
+                <!-- Search & Filter Bar -->
+                <div class="p-3 sm:p-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between">
+                    <div class="relative flex-1 max-w-full sm:max-w-md">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="pos-search" oninput="renderPosProducts()" placeholder="Search products or ingredients..." 
+                            class="w-full pl-10 pr-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500">
+                    </div>
+                    <div id="category-filters" class="flex gap-1.5 overflow-x-auto custom-scrollbar py-1 max-w-full">
+                        <!-- Dynamic category buttons -->
+                    </div>
+                </div>
+
+                <!-- Products Grid -->
+                <div class="flex-1 p-3 sm:p-5 overflow-y-auto custom-scrollbar">
+                    <div id="pos-products-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Cart Column -->
+            <div id="pos-cart-col" class="hidden md:flex w-full md:w-80 lg:w-96 bg-white flex-col h-full border-l border-slate-200 shadow-xl shrink-0">
+                <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-cart-shopping text-indigo-600"></i>
+                        <h2 class="font-bold text-slate-800 text-base">Current Order</h2>
+                    </div>
+                    <button onclick="clearCart()" class="text-xs text-rose-600 hover:text-rose-700 font-medium hover:bg-rose-50 px-2 py-1 rounded-lg transition-colors">
+                        Clear Cart
+                    </button>
+                </div>
+
+                <!-- Cart Items Container -->
+                <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar divide-y divide-slate-100">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Order Summary Footer -->
+                <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-3">
+                    <div class="space-y-1.5 text-sm">
+                        <div class="flex justify-between text-slate-500">
+                            <span>Subtotal</span>
+                            <span id="cart-subtotal">₱0.00</span>
+                        </div>
+                        <div class="flex justify-between text-slate-500">
+                            <span>Est. Ingredient COGS</span>
+                            <span id="cart-cogs" class="font-medium text-amber-600">₱0.00</span>
+                        </div>
+                        <div class="flex justify-between font-bold text-lg text-slate-900 pt-2 border-t border-slate-200">
+                            <span>Total</span>
+                            <span id="cart-total" class="text-indigo-600">₱0.00</span>
+                        </div>
+                    </div>
+
+                    <button onclick="processCheckout()" id="checkout-btn" disabled 
+                        class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 text-sm sm:text-base">
+                        <i class="fa-solid fa-check"></i> Complete Sale & Deduct Stock
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: INGREDIENTS INVENTORY -->
+        <section id="tab-inventory" class="tab-content hidden flex-1 p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+            <div class="max-w-6xl mx-auto space-y-6">
+                <!-- Section Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">Raw Ingredients & Materials Stock</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Manage raw materials, monitor low-stock thresholds, and update unit costs.</p>
+                    </div>
+                    <button onclick="openModal('modal-ingredient')" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+                        <i class="fa-solid fa-plus"></i> Add New Ingredient
+                    </button>
+                </div>
+
+                <!-- Ingredients Table Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+                        <input type="text" id="inventory-search" oninput="renderInventoryTable()" placeholder="Filter ingredients..." 
+                            class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64">
+                        <span id="inventory-count" class="text-xs text-slate-500 font-medium">0 Items total</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[650px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-b border-slate-200">
+                                    <th class="p-4">Ingredient Name</th>
+                                    <th class="p-4">Current Stock</th>
+                                    <th class="p-4">Min. Threshold</th>
+                                    <th class="p-4">Unit Cost</th>
+                                    <th class="p-4">Total Asset Value</th>
+                                    <th class="p-4 text-center">Status</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: MANUAL EXPENSES -->
+        <section id="tab-expenses" class="tab-content hidden flex-1 p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+            <div class="max-w-6xl mx-auto space-y-6">
+                <!-- Section Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">Operational Expenses Log</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Track non-COGS overhead costs such as utilities, rent, packaging, and logistics.</p>
+                    </div>
+                    <button onclick="openExpenseModal()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+                        <i class="fa-solid fa-plus"></i> Add Manual Expense
+                    </button>
+                </div>
+
+                <!-- Expense Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-rose-100 text-rose-600 rounded-xl text-xl">
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase">Total Expenses</p>
+                            <p id="expense-total-amount" class="text-xl sm:text-2xl font-bold text-slate-800">₱0.00</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-amber-100 text-amber-600 rounded-xl text-xl">
+                            <i class="fa-solid fa-tag"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase">Top Category</p>
+                            <p id="expense-top-category" class="text-base sm:text-lg font-bold text-slate-800">N/A</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-indigo-100 text-indigo-600 rounded-xl text-xl">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-400 uppercase">Total Entries</p>
+                            <p id="expense-count" class="text-xl sm:text-2xl font-bold text-slate-800">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Expense Table Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+                        <div class="flex flex-col sm:flex-row gap-2 flex-1">
+                            <input type="text" id="expense-search" oninput="renderExpenseTable()" placeholder="Search expenses..." 
+                                class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64">
+                            <select id="expense-filter-category" onchange="renderExpenseTable()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-48">
+                                <option value="All">All Categories</option>
+                                <option value="Utilities">Utilities</option>
+                                <option value="Rent">Rent</option>
+                                <option value="Maintenance">Maintenance</option>
+                                <option value="Delivery/Logistics">Delivery/Logistics</option>
+                                <option value="Marketing">Marketing</option>
+                                <option value="Supplies">Supplies</option>
+                                <option value="Salaries">Salaries</option>
+                                <option value="Miscellaneous">Miscellaneous</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[700px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-b border-slate-200">
+                                    <th class="p-4">Date & Title</th>
+                                    <th class="p-4">Category</th>
+                                    <th class="p-4">Payment Method</th>
+                                    <th class="p-4">Amount</th>
+                                    <th class="p-4">Notes</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="expense-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: PRODUCTS & RECIPES -->
+        <section id="tab-products" class="tab-content hidden flex-1 p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+            <div class="max-w-6xl mx-auto space-y-6">
+                <!-- Section Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-800">Products & Recipe Bill of Materials</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Configure menu products and link them to required raw ingredients to calculate live COGS.</p>
+                    </div>
+                    <button onclick="openProductModal()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+                        <i class="fa-solid fa-plus"></i> Create New Product
+                    </button>
+                </div>
+
+                <!-- Products Grid/List -->
+                <div id="products-recipe-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: COGS & ANALYTICS -->
+        <section id="tab-analytics" class="tab-content hidden flex-1 p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+            <div class="max-w-6xl mx-auto space-y-6">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-800">COGS & Financial Performance</h2>
+                    <p class="text-xs sm:text-sm text-slate-500">Review COGS and financial performance for any date range.</p>
+                </div>
+
+                <!-- Analytics Date Range Filter -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                        <div class="flex-1">
+                            <label for="analytics-start-date" class="block text-xs font-semibold text-slate-600 mb-1">Start date</label>
+                            <input type="date" id="analytics-start-date" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                        <div class="flex-1">
+                            <label for="analytics-end-date" class="block text-xs font-semibold text-slate-600 mb-1">End date</label>
+                            <input type="date" id="analytics-end-date" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                        <button onclick="applyAnalyticsDateRange()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold">Apply range</button>
+                        <button onclick="resetAnalyticsDateRange()" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold">All dates</button>
+                    </div>
+                    <p id="analytics-range-label" class="text-xs text-slate-500 mt-3">Showing all recorded dates</p>
+                    <p id="analytics-date-error" class="hidden text-xs text-rose-600 mt-2">Start date must be on or before end date.</p>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-emerald-100 text-emerald-600 rounded-xl text-xl shrink-0">
+                            <i class="fa-solid fa-peso-sign"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase">Total Revenue</p>
+                            <p id="kpi-revenue" class="text-lg sm:text-2xl font-bold text-slate-800 truncate">₱0.00</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-amber-100 text-amber-600 rounded-xl text-xl shrink-0">
+                            <i class="fa-solid fa-boxes-packing"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase">Total COGS</p>
+                            <p id="kpi-cogs" class="text-lg sm:text-2xl font-bold text-slate-800 truncate">₱0.00</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-rose-100 text-rose-600 rounded-xl text-xl shrink-0">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase">Total Expenses</p>
+                            <p id="kpi-expenses" class="text-lg sm:text-2xl font-bold text-slate-800 truncate">₱0.00</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-indigo-100 text-indigo-600 rounded-xl text-xl shrink-0">
+                            <i class="fa-solid fa-chart-pie"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase">Net Profit</p>
+                            <p id="kpi-profit" class="text-lg sm:text-2xl font-bold text-slate-800 truncate">₱0.00</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3 bg-purple-100 text-purple-600 rounded-xl text-xl shrink-0">
+                            <i class="fa-solid fa-percent"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase">Net Margin</p>
+                            <p id="kpi-margin" class="text-lg sm:text-2xl font-bold text-slate-800 truncate">0.0%</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Analytics Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 mb-4 text-sm sm:text-base">Revenue vs COGS vs Expenses Breakdown</h3>
+                        <div class="h-60 sm:h-72 relative">
+                            <canvas id="chart-sales-cogs"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 mb-4 text-sm sm:text-base">Top Sold Products</h3>
+                        <div class="h-60 sm:h-72 relative">
+                            <canvas id="chart-top-products"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daily Ingredient Consumption Report -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base">Daily Ingredient Consumption</h3>
+                            <p class="text-xs text-slate-500 mt-1">Ingredient quantities deducted by recorded sales, grouped by date and ingredient.</p>
+                        </div>
+                        <button onclick="downloadIngredientUsageReport()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-file-csv"></i> Download CSV Report
+                        </button>
+                    </div>
+                    <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+                        <p id="ingredient-usage-range-label" class="text-xs text-slate-500">Showing all recorded dates</p>
+                        <p id="ingredient-usage-total-label" class="text-xs font-semibold text-slate-700">0 ingredient entries</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[650px]">
+                            <thead><tr class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-b border-slate-200">
+                                <th class="p-4">Date</th><th class="p-4">Ingredient</th><th class="p-4">Total Quantity Used</th><th class="p-4">Unit</th><th class="p-4">Estimated COGS</th>
+                            </tr></thead>
+                            <tbody id="ingredient-usage-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                    <p class="px-4 py-3 text-xs text-slate-400 border-t border-slate-100">This report reflects ingredient deductions recorded when sales were completed. Spoilage, staff drinks, free drinks, and other manual usage are not included unless recorded separately in the app.</p>
+                </div>
+
+                <!-- Transaction Log Table -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex justify-between items-center">
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Order History & COGS Log</h3>
+                        <span class="text-xs text-slate-400 hidden sm:inline">Click any order row for details</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[600px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-b border-slate-200">
+                                    <th class="p-4">Order ID & Date</th>
+                                    <th class="p-4">Items Sold</th>
+                                    <th class="p-4">Revenue</th>
+                                    <th class="p-4">COGS</th>
+                                    <th class="p-4">Gross Profit</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sales-history-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODALS -->
+
+    <!-- Modal 1: Add/Edit Ingredient -->
+    <div id="modal-ingredient" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 id="ingredient-modal-title" class="font-bold text-slate-800 text-lg">Add Raw Ingredient</h3>
+                <button onclick="closeModal('modal-ingredient')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="form-ingredient" onsubmit="saveIngredient(event)" class="p-5 space-y-4">
+                <input type="hidden" id="ing-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ingredient Name</label>
+                    <input type="text" id="ing-name" required placeholder="e.g. Mango, Evap, Sugar" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Unit of Measure</label>
+                        <select id="ing-unit" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="g">Grams (g)</option>
+                            <option value="kg">Kilograms (kg)</option>
+                            <option value="ml">Milliliters (ml)</option>
+                            <option value="l">Liters (l)</option>
+                            <option value="pcs">Pieces (pcs)</option>
+                            <option value="Can">Can</option>
+                            <option value="Pack">Pack</option>
+                            <option value="slice">Slices (slice)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Cost Per Unit (₱)</label>
+                        <input type="number" step="0.0001" id="ing-cost" required placeholder="0.05" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Current Stock Qty</label>
+                        <input type="number" step="0.01" id="ing-stock" required placeholder="1000" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Low Stock Alert Level</label>
+                        <input type="number" step="0.01" id="ing-min" required placeholder="100" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-ingredient')" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium shadow-sm">Save Ingredient</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 2: Restock Quick Action -->
+    <div id="modal-restock" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 class="font-bold text-slate-800 text-lg">Restock Inventory</h3>
+                <button onclick="closeModal('modal-restock')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="form-restock" onsubmit="saveRestock(event)" class="p-5 space-y-4">
+                <input type="hidden" id="restock-id">
+                <p id="restock-ing-name" class="font-semibold text-slate-700 text-base"></p>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Quantity to Add</label>
+                    <input type="number" step="0.01" id="restock-qty" required placeholder="0.00" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">New Unit Cost (₱) <span class="text-slate-400 font-normal">(Optional update)</span></label>
+                    <input type="number" step="0.0001" id="restock-unit-cost" placeholder="Leave empty to keep current cost" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-restock')" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium shadow-sm">Confirm Restock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Manual Expense Modal -->
+    <div id="modal-expense" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 id="expense-modal-title" class="font-bold text-slate-800 text-lg">Add Manual Expense</h3>
+                <button onclick="closeModal('modal-expense')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="form-expense" onsubmit="saveExpense(event)" class="p-5 space-y-4">
+                <input type="hidden" id="exp-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Expense Title / Description</label>
+                    <input type="text" id="exp-title" required placeholder="e.g., Electric Bill, Store Rent, Ice Delivery" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                        <select id="exp-category" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Utilities">Utilities</option>
+                            <option value="Rent">Rent</option>
+                            <option value="Maintenance">Maintenance</option>
+                            <option value="Delivery/Logistics">Delivery/Logistics</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="Supplies">Supplies</option>
+                            <option value="Salaries">Salaries</option>
+                            <option value="Miscellaneous">Miscellaneous</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Amount (₱)</label>
+                        <input type="number" step="0.01" id="exp-amount" required placeholder="0.00" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Date & Time</label>
+                        <input type="datetime-local" id="exp-date" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Method</label>
+                        <select id="exp-payment" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="Cash">Cash</option>
+                            <option value="GCash">GCash</option>
+                            <option value="Maya">Maya</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Notes (Optional)</label>
+                    <textarea id="exp-notes" rows="2" placeholder="Additional details..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-expense')" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium shadow-sm">Save Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 4: Product & Recipe Config -->
+    <div id="modal-product" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+                <h3 id="product-modal-title" class="font-bold text-slate-800 text-lg">Manage Product & Recipe</h3>
+                <button onclick="closeModal('modal-product')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="form-product" onsubmit="saveProduct(event)" class="p-5 space-y-5 overflow-y-auto custom-scrollbar flex-1">
+                <input type="hidden" id="prod-id">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Product Name</label>
+                        <input type="text" id="prod-name" required placeholder="Mango Juice Tall" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                        <input type="text" id="prod-category" required placeholder="Juices, Shakes, Bakery" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Selling Price (₱)</label>
+                        <input type="number" step="0.01" id="prod-price" required placeholder="35.00" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Recipe / BOM Builder Section -->
+                <div class="border-t border-slate-100 pt-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <div>
+                            <h4 class="font-bold text-slate-800 text-sm">Recipe Bill of Materials (BOM)</h4>
+                            <p class="text-xs text-slate-500">Ingredients automatically deducted per item sold.</p>
+                        </div>
+                        <button type="button" onclick="addRecipeRow()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-semibold px-3 py-1.5 rounded-lg border border-indigo-200 transition-colors">
+                            <i class="fa-solid fa-plus mr-1"></i> Add Ingredient
+                        </button>
+                    </div>
+
+                    <div class="space-y-2" id="recipe-rows-container">
+                        <!-- Dynamic Recipe Rows -->
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2 shrink-0">
+                    <button type="button" onclick="closeModal('modal-product')" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium shadow-sm">Save Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 5: Order Detail Breakdown -->
+    <div id="modal-order-detail" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <div>
+                    <h3 id="order-detail-id" class="font-bold text-slate-800 text-lg">Order Breakdown</h3>
+                    <p id="order-detail-date" class="text-xs text-slate-500"></p>
+                </div>
+                <button onclick="closeModal('modal-order-detail')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">Items Purchased</h4>
+                    <ul id="order-detail-items" class="divide-y divide-slate-100 text-sm"></ul>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">Ingredients Deducted & Exact COGS</h4>
+                    <div id="order-detail-ingredients" class="bg-slate-50 rounded-xl p-3 space-y-2 text-xs font-mono"></div>
+                </div>
+                <div class="border-t border-slate-100 pt-3 flex justify-between items-center">
+                    <div>
+                        <span class="text-xs text-slate-400 block">Gross Profit</span>
+                        <span id="order-detail-profit" class="text-base font-bold text-emerald-600"></span>
+                    </div>
+                    <button id="order-detail-delete-btn" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-trash"></i> Delete Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6: Order Deletion Confirmation -->
+    <div id="modal-delete-order" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="p-5 border-b border-slate-100 flex items-center gap-3 bg-rose-50/50">
+                <div class="p-2.5 bg-rose-100 text-rose-600 rounded-xl text-lg flex items-center justify-center">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base">Delete Order & Revert COGS</h3>
+                    <p id="delete-order-id-label" class="text-xs text-slate-500 font-mono"></p>
+                </div>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-sm text-slate-600">Are you sure you want to remove this order from sales and COGS analytics?</p>
+                
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <span class="text-xs font-bold text-slate-700 uppercase tracking-wider block">Inventory Options</span>
+                    
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="radio" name="stock-action" value="restore" checked class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                        <div>
+                            <span class="text-sm font-semibold text-slate-800 block">Restore Deducted Ingredients</span>
+                            <span class="text-xs text-slate-500 block">Restores deducted ingredients back into current raw stock inventory.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="radio" name="stock-action" value="keep" class="mt-0.5 text-indigo-600 focus:ring-indigo-500">
+                        <div>
+                            <span class="text-sm font-semibold text-slate-800 block">Keep Inventory As-Is</span>
+                            <span class="text-xs text-slate-500 block">Removes sales/revenue record without altering raw inventory stock levels.</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-delete-order')" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100">Cancel</button>
+                <button type="button" onclick="confirmDeleteOrder()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash text-xs"></i> Confirm Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // Default Ingredients
+        const DEFAULT_INGREDIENTS = [
+            { id: 'ing_1', name: 'Burger Patty (Beef)', unit: 'pcs', cost: 1.20, stock: 45, minStock: 10 },
+            { id: 'ing_2', name: 'Burger Buns', unit: 'pcs', cost: 0.30, stock: 50, minStock: 12 },
+            { id: 'ing_3', name: 'Cheddar Cheese Slices', unit: 'slice', cost: 0.15, stock: 80, minStock: 20 },
+            { id: 'ing_4', name: 'Special Burger Sauce', unit: 'ml', cost: 0.02, stock: 1500, minStock: 300 },
+            { id: 'ing_5', name: 'French Fries (Frozen)', unit: 'g', cost: 0.005, stock: 8000, minStock: 1500 },
+            { id: 'ing_6', name: 'Frying Oil', unit: 'ml', cost: 0.003, stock: 10000, minStock: 2000 },
+            { id: 'ing_7', name: 'Coffee Beans', unit: 'g', cost: 0.025, stock: 2500, minStock: 500 },
+            { id: 'ing_8', name: 'Whole Milk', unit: 'ml', cost: 0.002, stock: 5000, minStock: 1000 },
+            { id: 'ing_9', name: 'Cake Flour', unit: 'g', cost: 0.0015, stock: 12000, minStock: 2000 },
+            { id: 'ing_10', name: 'Sugar', unit: 'g', cost: 0.001, stock: 10000, minStock: 1500 },
+            { id: 'ing_11', name: 'Chocolate Fudge Syrup', unit: 'ml', cost: 0.015, stock: 2000, minStock: 400 },
+            { id: 'ing_12', name: 'To-Go Paper Packaging', unit: 'pcs', cost: 0.10, stock: 150, minStock: 30 }
+        ];
+
+        // Default Products
+        const DEFAULT_PRODUCTS = [
+            {
+                id: 'prod_1',
+                name: 'Classic Cheeseburger',
+                category: 'Burgers',
+                price: 8.99,
+                recipe: [
+                    { ingredientId: 'ing_1', qty: 1 },
+                    { ingredientId: 'ing_2', qty: 1 },
+                    { ingredientId: 'ing_3', qty: 1 },
+                    { ingredientId: 'ing_4', qty: 20 },
+                    { ingredientId: 'ing_12', qty: 1 }
+                ]
+            },
+            {
+                id: 'prod_2',
+                name: 'Crispy French Fries',
+                category: 'Sides',
+                price: 3.99,
+                recipe: [
+                    { ingredientId: 'ing_5', qty: 200 },
+                    { ingredientId: 'ing_6', qty: 30 },
+                    { ingredientId: 'ing_12', qty: 1 }
+                ]
+            },
+            {
+                id: 'prod_3',
+                name: 'Caffe Latte',
+                category: 'Beverages',
+                price: 4.50,
+                recipe: [
+                    { ingredientId: 'ing_7', qty: 18 },
+                    { ingredientId: 'ing_8', qty: 220 }
+                ]
+            },
+            {
+                id: 'prod_4',
+                name: 'Chocolate Fudge Slice',
+                category: 'Bakery',
+                price: 5.50,
+                recipe: [
+                    { ingredientId: 'ing_9', qty: 80 },
+                    { ingredientId: 'ing_10', qty: 40 },
+                    { ingredientId: 'ing_11', qty: 30 }
+                ]
+            },
+            {
+                id: 'prod_5',
+                name: 'Mango Juice Small',
+                category: 'Juices',
+                price: 25.00,
+                recipe: [{ ingredientId: 'ing_10', qty: 15 }]
+            },
+            {
+                id: 'prod_6',
+                name: 'Mango Juice Tall',
+                category: 'Juices',
+                price: 35.00,
+                recipe: [{ ingredientId: 'ing_10', qty: 25 }]
+            },
+            {
+                id: 'prod_17',
+                name: 'Mango Shake Tall',
+                category: 'Shakes',
+                price: 69.00,
+                recipe: [
+                    { ingredientId: 'ing_8', qty: 100 },
+                    { ingredientId: 'ing_10', qty: 20 }
+                ]
+            }
+        ];
+
+        // Sample initial sales log
+        const INITIAL_SALES = [
+            {
+                id: 'ORD-20260910',
+                timestamp: '2026-09-10T18:00:00.000Z',
+                revenue: 1310.00,
+                cogs: 723.72,
+                profit: 586.28,
+                items: [
+                    { productId: 'prod_6', name: 'Mango Juice Tall', qty: 7, price: 35.00, cogs: 175.00 },
+                    { productId: 'prod_17', name: 'Mango Shake Tall', qty: 6, price: 69.00, cogs: 240.00 }
+                ],
+                ingredientLogs: []
+            }
+        ];
+
+        // Sample Operational Expenses
+        const DEFAULT_EXPENSES = [
+            {
+                id: 'exp_1',
+                title: 'Monthly Electric Bill',
+                category: 'Utilities',
+                amount: 150.00,
+                date: '2026-10-01T10:00',
+                paymentMethod: 'Bank Transfer',
+                notes: 'Store lighting and refrigeration'
+            },
+            {
+                id: 'exp_2',
+                title: 'Ice Cube Delivery',
+                category: 'Supplies',
+                amount: 35.00,
+                date: '2026-10-05T08:30',
+                paymentMethod: 'Cash',
+                notes: '10 bags of crushed ice'
+            },
+            {
+                id: 'exp_3',
+                title: 'Store Cleaning Supplies',
+                category: 'Maintenance',
+                amount: 22.50,
+                date: '2026-10-12T14:15',
+                paymentMethod: 'GCash',
+                notes: 'Disinfectant & paper towels'
+            }
+        ];
+
+        // Core App State
+        let ingredients = JSON.parse(localStorage.getItem('pos_ingredients')) || DEFAULT_INGREDIENTS;
+        let products = JSON.parse(localStorage.getItem('pos_products')) || DEFAULT_PRODUCTS;
+        let sales = JSON.parse(localStorage.getItem('pos_sales')) || INITIAL_SALES;
+        let expenses = JSON.parse(localStorage.getItem('pos_expenses')) || DEFAULT_EXPENSES;
+        
+        let cart = [];
+        let activeCategory = 'All';
+        let pendingDeleteOrderId = null;
+
+        // Chart instances
+        let salesChart = null;
+        let productsChart = null;
+
+        // Initialize App
+        window.onload = function() {
+            saveData();
+            renderCategoryFilters();
+            renderPosProducts();
+            renderInventoryTable();
+            renderExpenseTable();
+            renderProductsList();
+            updateLowStockBadge();
+            renderAnalytics();
+        };
+
+        function saveData() {
+            localStorage.setItem('pos_ingredients', JSON.stringify(ingredients));
+            localStorage.setItem('pos_products', JSON.stringify(products));
+            localStorage.setItem('pos_sales', JSON.stringify(sales));
+            localStorage.setItem('pos_expenses', JSON.stringify(expenses));
+            updateLowStockBadge();
+        }
+
+        function resetToDefaults() {
+            if (confirm("Reset all stock levels, expenses, products, and order history back to default values?")) {
+                ingredients = JSON.parse(JSON.stringify(DEFAULT_INGREDIENTS));
+                products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+                sales = JSON.parse(JSON.stringify(INITIAL_SALES));
+                expenses = JSON.parse(JSON.stringify(DEFAULT_EXPENSES));
+                cart = [];
+                saveData();
+                location.reload();
+            }
+        }
+
+        // Navigation Switcher
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-md');
+                btn.classList.add('hover:bg-slate-800', 'text-slate-400', 'hover:text-slate-200');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-md');
+                activeBtn.classList.remove('hover:bg-slate-800', 'text-slate-400', 'hover:text-slate-200');
+            }
+
+            if (tabId === 'analytics') {
+                renderAnalytics();
+            } else if (tabId === 'expenses') {
+                renderExpenseTable();
+            }
+        }
+
+        // Mobile Menu Toggles
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar-nav');
+            const backdrop = document.getElementById('mobile-menu-backdrop');
+            const isOpen = !sidebar.classList.contains('-translate-x-full');
+
+            if (isOpen) {
+                closeMobileMenu();
+            } else {
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            }
+        }
+
+        function closeMobileMenu() {
+            const sidebar = document.getElementById('sidebar-nav');
+            const backdrop = document.getElementById('mobile-menu-backdrop');
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+        }
+
+        // Mobile POS View Switcher
+        function switchPosView(view) {
+            const prodCol = document.getElementById('pos-products-col');
+            const cartCol = document.getElementById('pos-cart-col');
+            const prodBtn = document.getElementById('pos-view-products-btn');
+            const cartBtn = document.getElementById('pos-view-cart-btn');
+
+            if (view === 'products') {
+                prodCol.classList.remove('hidden');
+                cartCol.classList.add('hidden');
+                prodBtn.className = "flex-1 py-3 text-center text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600";
+                cartBtn.className = "flex-1 py-3 text-center text-sm font-semibold border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-2";
+            } else {
+                prodCol.classList.add('hidden');
+                cartCol.classList.remove('hidden');
+                cartCol.classList.add('flex');
+                prodBtn.className = "flex-1 py-3 text-center text-sm font-semibold border-b-2 border-transparent text-slate-500";
+                cartBtn.className = "flex-1 py-3 text-center text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 flex items-center justify-center gap-2";
+            }
+        }
+
+        // --- POS / REGISTER MODULE ---
+
+        function calculateProductCost(product) {
+            return product.recipe.reduce((total, item) => {
+                const ing = ingredients.find(i => i.id === item.ingredientId);
+                return total + (ing ? ing.cost * item.qty : 0);
+            }, 0);
+        }
+
+        function checkProductStockAvailability(product) {
+            let maxServings = Infinity;
+            for (let item of product.recipe) {
+                const ing = ingredients.find(i => i.id === item.ingredientId);
+                if (!ing || ing.stock <= 0) return 0;
+                const possible = Math.floor(ing.stock / item.qty);
+                if (possible < maxServings) maxServings = possible;
+            }
+            return maxServings === Infinity ? 0 : maxServings;
+        }
+
+        function renderCategoryFilters() {
+            const categories = ['All', ...new Set(products.map(p => p.category))];
+            const container = document.getElementById('category-filters');
+            container.innerHTML = categories.map(cat => `
+                <button onclick="setCategory('${cat}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                    activeCategory === cat ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }">
+                    ${cat}
+                </button>
+            `).join('');
+        }
+
+        function setCategory(cat) {
+            activeCategory = cat;
+            renderCategoryFilters();
+            renderPosProducts();
+        }
+
+        function renderPosProducts() {
+            const grid = document.getElementById('pos-products-grid');
+            const query = document.getElementById('pos-search').value.toLowerCase();
+
+            const filtered = products.filter(p => {
+                const matchesCat = activeCategory === 'All' || p.category === activeCategory;
+                const matchesSearch = p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query);
+                return matchesCat && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400">
+                    <i class="fa-solid fa-box-open text-4xl mb-2"></i>
+                    <p>No products found matching filters.</p>
+                </div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(product => {
+                const availableServings = checkProductStockAvailability(product);
+                const cogs = calculateProductCost(product);
+                const isOutOfStock = availableServings <= 0;
+
+                return `
+                    <div onclick="${isOutOfStock ? '' : `addToCart('${product.id}')`}" 
+                        class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex flex-col justify-between transition-all duration-200 ${
+                            isOutOfStock ? 'opacity-60 cursor-not-allowed bg-slate-50' : 'hover:shadow-md hover:border-indigo-300 cursor-pointer active:scale-95'
+                        }">
+                        <div>
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="text-[10px] sm:text-xs px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-600">${product.category}</span>
+                                ${isOutOfStock 
+                                    ? `<span class="text-[10px] sm:text-xs text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded-md">Out of Stock</span>`
+                                    : `<span class="text-[10px] sm:text-xs text-emerald-600 font-medium">${availableServings} left</span>`
+                                }
+                            </div>
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base leading-snug mb-1">${product.name}</h3>
+                            <p class="text-[11px] sm:text-xs text-slate-400 mb-3">Est COGS: ₱${cogs.toFixed(2)}</p>
+                        </div>
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+                            <span class="text-base sm:text-lg font-bold text-indigo-600">₱${product.price.toFixed(2)}</span>
+                            <button class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-white ${isOutOfStock ? 'bg-slate-300' : 'bg-indigo-600 hover:bg-indigo-700 shadow-sm'}">
+                                <i class="fa-solid fa-plus text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Cart Logic
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+
+            const existing = cart.find(i => i.productId === productId);
+            const currentQtyInCart = existing ? existing.qty : 0;
+            const availableServings = checkProductStockAvailability(product);
+
+            if (currentQtyInCart + 1 > availableServings) {
+                showToast(`Cannot add more. Inventory limit reached (${availableServings} max)`, 'warning');
+                return;
+            }
+
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ productId, qty: 1 });
+            }
+            renderCart();
+            showToast(`Added ${product.name} to cart`, 'info');
+        }
+
+        function updateCartQty(productId, delta) {
+            const itemIndex = cart.findIndex(i => i.productId === productId);
+            if (itemIndex === -1) return;
+
+            const product = products.find(p => p.id === productId);
+            const newQty = cart[itemIndex].qty + delta;
+
+            if (newQty <= 0) {
+                cart.splice(itemIndex, 1);
+            } else {
+                const availableServings = checkProductStockAvailability(product);
+                if (newQty > availableServings) {
+                    showToast(`Stock limit reached for ${product.name}`, 'warning');
+                    return;
+                }
+                cart[itemIndex].qty = newQty;
+            }
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-items');
+            const subtotalEl = document.getElementById('cart-subtotal');
+            const cogsEl = document.getElementById('cart-cogs');
+            const totalEl = document.getElementById('cart-total');
+            const checkoutBtn = document.getElementById('checkout-btn');
+            const mobileBadge = document.getElementById('mobile-cart-badge');
+
+            const totalItemCount = cart.reduce((sum, item) => sum + item.qty, 0);
+            if (mobileBadge) mobileBadge.innerText = totalItemCount;
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-12">
+                        <i class="fa-solid fa-basket-shopping text-4xl mb-2 text-slate-300"></i>
+                        <p class="text-sm">Cart is empty</p>
+                        <p class="text-xs text-slate-400">Click products on the left to add</p>
+                    </div>`;
+                subtotalEl.innerText = '₱0.00';
+                cogsEl.innerText = '₱0.00';
+                totalEl.innerText = '₱0.00';
+                checkoutBtn.disabled = true;
+                return;
+            }
+
+            let subtotal = 0;
+            let totalCogs = 0;
+
+            container.innerHTML = cart.map(item => {
+                const product = products.find(p => p.id === item.productId);
+                const itemTotal = product.price * item.qty;
+                const itemCogs = calculateProductCost(product) * item.qty;
+
+                subtotal += itemTotal;
+                totalCogs += itemCogs;
+
+                return `
+                    <div class="py-2 flex items-center justify-between gap-2">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-medium text-slate-800 text-sm truncate">${product.name}</h4>
+                            <p class="text-xs text-slate-400">₱${product.price.toFixed(2)} each</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="updateCartQty('${product.id}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm">
+                                -
+                            </button>
+                            <span class="font-semibold text-sm w-5 text-center">${item.qty}</span>
+                            <button onclick="updateCartQty('${product.id}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm">
+                                +
+                            </button>
+                        </div>
+                        <div class="text-right w-16">
+                            <span class="font-bold text-slate-800 text-sm">₱${itemTotal.toFixed(2)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            subtotalEl.innerText = `₱${subtotal.toFixed(2)}`;
+            cogsEl.innerText = `₱${totalCogs.toFixed(2)}`;
+            totalEl.innerText = `₱${subtotal.toFixed(2)}`;
+            checkoutBtn.disabled = false;
+        }
+
+        // Process Sale Function & Stock Deductions
+        function processCheckout() {
+            if (cart.length === 0) return;
+
+            let aggregatedDeductions = {};
+            let orderRevenue = 0;
+            let orderCogs = 0;
+            let orderItemsSummary = [];
+
+            for (let item of cart) {
+                const product = products.find(p => p.id === item.productId);
+                const itemRevenue = product.price * item.qty;
+                const itemUnitCogs = calculateProductCost(product);
+                
+                orderRevenue += itemRevenue;
+                orderCogs += itemUnitCogs * item.qty;
+
+                orderItemsSummary.push({
+                    productId: product.id,
+                    name: product.name,
+                    qty: item.qty,
+                    price: product.price,
+                    cogs: itemUnitCogs * item.qty
+                });
+
+                // Calculate ingredient usage
+                product.recipe.forEach(r => {
+                    const reqQty = r.qty * item.qty;
+                    aggregatedDeductions[r.ingredientId] = (aggregatedDeductions[r.ingredientId] || 0) + reqQty;
+                });
+            }
+
+            // Check if stock is sufficient
+            for (let ingId in aggregatedDeductions) {
+                const ing = ingredients.find(i => i.id === ingId);
+                if (!ing || ing.stock < aggregatedDeductions[ingId]) {
+                    showToast(`Insufficient stock for ${ing ? ing.name : 'ingredient'}! Sale canceled.`, 'error');
+                    return;
+                }
+            }
+
+            // Perform Deductions
+            let ingredientUsageLog = [];
+            for (let ingId in aggregatedDeductions) {
+                const ing = ingredients.find(i => i.id === ingId);
+                const usedQty = aggregatedDeductions[ingId];
+                ing.stock -= usedQty;
+
+                ingredientUsageLog.push({
+                    ingredientId: ing.id,
+                    name: ing.name,
+                    qtyUsed: usedQty,
+                    unit: ing.unit,
+                    costPerUnit: ing.cost,
+                    totalCost: usedQty * ing.cost
+                });
+            }
+
+            // Record Transaction
+            const saleRecord = {
+                id: 'ORD-' + Math.floor(100000 + Math.random() * 900000),
+                timestamp: new Date().toISOString(),
+                revenue: orderRevenue,
+                cogs: orderCogs,
+                profit: orderRevenue - orderCogs,
+                items: orderItemsSummary,
+                ingredientLogs: ingredientUsageLog
+            };
+
+            sales.unshift(saleRecord);
+            saveData();
+
+            // Refresh UI
+            clearCart();
+            renderPosProducts();
+            renderInventoryTable();
+            showToast(`Sale Completed! Total: ₱${orderRevenue.toFixed(2)}`, 'success');
+
+            // Switch back to products view if on mobile
+            if (window.innerWidth < 768) {
+                switchPosView('products');
+            }
+        }
+
+        // --- MANUAL EXPENSES MODULE ---
+
+        function renderExpenseTable() {
+            const tbody = document.getElementById('expense-table-body');
+            const search = document.getElementById('expense-search').value.toLowerCase();
+            const categoryFilter = document.getElementById('expense-filter-category').value;
+
+            const filtered = expenses.filter(exp => {
+                const matchesSearch = exp.title.toLowerCase().includes(search) || (exp.notes && exp.notes.toLowerCase().includes(search));
+                const matchesCategory = categoryFilter === 'All' || exp.category === categoryFilter;
+                return matchesSearch && matchesCategory;
+            });
+
+            // Update Expense Overview Stats
+            const totalExpAmount = expenses.reduce((sum, e) => sum + e.amount, 0);
+            document.getElementById('expense-total-amount').innerText = `₱${totalExpAmount.toFixed(2)}`;
+            document.getElementById('expense-count').innerText = expenses.length;
+
+            // Find top category
+            const categoryTotals = {};
+            expenses.forEach(e => {
+                categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
+            });
+            let topCat = 'N/A';
+            let maxCatAmount = 0;
+            for (let cat in categoryTotals) {
+                if (categoryTotals[cat] > maxCatAmount) {
+                    maxCatAmount = categoryTotals[cat];
+                    topCat = cat;
+                }
+            }
+            document.getElementById('expense-top-category').innerText = topCat;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">No operational expenses logged.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(exp => {
+                const formattedDate = new Date(exp.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="p-4">
+                            <span class="font-bold text-slate-800 block">${exp.title}</span>
+                            <span class="text-xs text-slate-400">${formattedDate}</span>
+                        </td>
+                        <td class="p-4">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-600 border border-indigo-100">
+                                ${exp.category}
+                            </span>
+                        </td>
+                        <td class="p-4 text-slate-600 text-xs font-medium">${exp.paymentMethod}</td>
+                        <td class="p-4 font-mono font-bold text-rose-600">₱${exp.amount.toFixed(2)}</td>
+                        <td class="p-4 text-xs text-slate-500 max-w-xs truncate">${exp.notes || '-'}</td>
+                        <td class="p-4 text-right space-x-1">
+                            <button onclick="openExpenseModal('${exp.id}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteExpense('${exp.id}')" class="px-2.5 py-1.5 hover:bg-rose-50 text-rose-500 hover:text-rose-700 rounded-lg text-xs transition-colors">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openExpenseModal(id = null) {
+            document.getElementById('form-expense').reset();
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('exp-date').value = now.toISOString().slice(0, 16);
+
+            if (id) {
+                const exp = expenses.find(e => e.id === id);
+                document.getElementById('expense-modal-title').innerText = "Edit Expense Entry";
+                document.getElementById('exp-id').value = exp.id;
+                document.getElementById('exp-title').value = exp.title;
+                document.getElementById('exp-category').value = exp.category;
+                document.getElementById('exp-amount').value = exp.amount;
+                document.getElementById('exp-date').value = exp.date;
+                document.getElementById('exp-payment').value = exp.paymentMethod;
+                document.getElementById('exp-notes').value = exp.notes || '';
+            } else {
+                document.getElementById('expense-modal-title').innerText = "Add Manual Expense";
+                document.getElementById('exp-id').value = '';
+            }
+            openModal('modal-expense');
+        }
+
+        function saveExpense(e) {
+            e.preventDefault();
+            const id = document.getElementById('exp-id').value;
+            const title = document.getElementById('exp-title').value;
+            const category = document.getElementById('exp-category').value;
+            const amount = parseFloat(document.getElementById('exp-amount').value);
+            const date = document.getElementById('exp-date').value;
+            const paymentMethod = document.getElementById('exp-payment').value;
+            const notes = document.getElementById('exp-notes').value;
+
+            if (id) {
+                const exp = expenses.find(e => e.id === id);
+                Object.assign(exp, { title, category, amount, date, paymentMethod, notes });
+                showToast("Expense entry updated", "success");
+            } else {
+                const newExp = {
+                    id: 'exp_' + Date.now(),
+                    title, category, amount, date, paymentMethod, notes
+                };
+                expenses.unshift(newExp);
+                showToast("New expense added successfully", "success");
+            }
+
+            saveData();
+            closeModal('modal-expense');
+            renderExpenseTable();
+            renderAnalytics();
+        }
+
+        function deleteExpense(id) {
+            if (confirm("Are you sure you want to delete this expense record?")) {
+                expenses = expenses.filter(e => e.id !== id);
+                saveData();
+                renderExpenseTable();
+                renderAnalytics();
+                showToast("Expense record deleted", "info");
+            }
+        }
+
+        // --- INGREDIENT INVENTORY MODULE ---
+
+        function renderInventoryTable() {
+            const tbody = document.getElementById('inventory-table-body');
+            const search = document.getElementById('inventory-search').value.toLowerCase();
+
+            const filtered = ingredients.filter(i => i.name.toLowerCase().includes(search));
+            document.getElementById('inventory-count').innerText = `${filtered.length} Ingredients listed`;
+
+            tbody.innerHTML = filtered.map(ing => {
+                const isLow = ing.stock <= ing.minStock;
+                const totalVal = ing.stock * ing.cost;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="p-4 font-semibold text-slate-800">
+                            ${ing.name}
+                        </td>
+                        <td class="p-4 font-mono font-bold ${isLow ? 'text-rose-600' : 'text-slate-700'}">
+                            ${ing.stock.toLocaleString()} <span class="text-xs font-normal text-slate-400">${ing.unit}</span>
+                        </td>
+                        <td class="p-4 font-mono text-slate-500">
+                            ${ing.minStock.toLocaleString()} ${ing.unit}
+                        </td>
+                        <td class="p-4 font-mono text-slate-600">
+                            ₱${ing.cost.toFixed(4)} / ${ing.unit}
+                        </td>
+                        <td class="p-4 font-mono font-semibold text-slate-800">
+                            ₱${totalVal.toFixed(2)}
+                        </td>
+                        <td class="p-4 text-center">
+                            ${isLow 
+                                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span> Low Stock
+                                   </span>`
+                                : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                                    Normal
+                                   </span>`
+                            }
+                        </td>
+                        <td class="p-4 text-right space-x-1">
+                            <button onclick="openRestockModal('${ing.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold transition-colors border border-emerald-200">
+                                <i class="fa-solid fa-plus mr-1"></i> Restock
+                            </button>
+                            <button onclick="openIngredientModal('${ing.id}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteIngredient('${ing.id}')" class="px-2 py-1.5 hover:bg-rose-50 text-rose-500 hover:text-rose-700 rounded-lg text-xs transition-colors">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateLowStockBadge() {
+            const lowCount = ingredients.filter(i => i.stock <= i.minStock).length;
+            const badge = document.getElementById('low-stock-badge');
+            if (lowCount > 0) {
+                badge.innerText = lowCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function openIngredientModal(id = null) {
+            document.getElementById('form-ingredient').reset();
+            if (id) {
+                const ing = ingredients.find(i => i.id === id);
+                document.getElementById('ingredient-modal-title').innerText = "Edit Raw Ingredient";
+                document.getElementById('ing-id').value = ing.id;
+                document.getElementById('ing-name').value = ing.name;
+                document.getElementById('ing-unit').value = ing.unit;
+                document.getElementById('ing-cost').value = ing.cost;
+                document.getElementById('ing-stock').value = ing.stock;
+                document.getElementById('ing-min').value = ing.minStock;
+            } else {
+                document.getElementById('ingredient-modal-title').innerText = "Add Raw Ingredient";
+                document.getElementById('ing-id').value = '';
+            }
+            openModal('modal-ingredient');
+        }
+
+        function saveIngredient(e) {
+            e.preventDefault();
+            const id = document.getElementById('ing-id').value;
+            const name = document.getElementById('ing-name').value;
+            const unit = document.getElementById('ing-unit').value;
+            const cost = parseFloat(document.getElementById('ing-cost').value);
+            const stock = parseFloat(document.getElementById('ing-stock').value);
+            const minStock = parseFloat(document.getElementById('ing-min').value);
+
+            if (id) {
+                const ing = ingredients.find(i => i.id === id);
+                Object.assign(ing, { name, unit, cost, stock, minStock });
+                showToast("Ingredient updated successfully", "success");
+            } else {
+                const newIng = {
+                    id: 'ing_' + Date.now(),
+                    name, unit, cost, stock, minStock
+                };
+                ingredients.push(newIng);
+                showToast("New ingredient added", "success");
+            }
+
+            saveData();
+            closeModal('modal-ingredient');
+            renderInventoryTable();
+            renderPosProducts();
+        }
+
+        function deleteIngredient(id) {
+            const usedIn = products.filter(p => p.recipe.some(r => r.ingredientId === id));
+            if (usedIn.length > 0) {
+                alert(`Cannot delete ingredient! It is currently linked in recipes for: ${usedIn.map(p => p.name).join(', ')}`);
+                return;
+            }
+
+            if (confirm("Are you sure you want to remove this ingredient?")) {
+                ingredients = ingredients.filter(i => i.id !== id);
+                saveData();
+                renderInventoryTable();
+                showToast("Ingredient deleted", "info");
+            }
+        }
+
+        function openRestockModal(id) {
+            const ing = ingredients.find(i => i.id === id);
+            document.getElementById('restock-id').value = ing.id;
+            document.getElementById('restock-ing-name').innerText = `${ing.name} (Current: ${ing.stock} ${ing.unit})`;
+            document.getElementById('restock-qty').value = '';
+            document.getElementById('restock-unit-cost').value = ing.cost;
+            openModal('modal-restock');
+        }
+
+        function saveRestock(e) {
+            e.preventDefault();
+            const id = document.getElementById('restock-id').value;
+            const addQty = parseFloat(document.getElementById('restock-qty').value);
+            const newCostVal = document.getElementById('restock-unit-cost').value;
+
+            const ing = ingredients.find(i => i.id === id);
+            if (ing && addQty > 0) {
+                ing.stock += addQty;
+                if (newCostVal !== '') {
+                    ing.cost = parseFloat(newCostVal);
+                }
+                saveData();
+                renderInventoryTable();
+                renderPosProducts();
+                closeModal('modal-restock');
+                showToast(`Restocked +${addQty} ${ing.unit} for ${ing.name}`, 'success');
+            }
+        }
+
+        // --- PRODUCTS & RECIPES MODULE ---
+
+        function renderProductsList() {
+            const container = document.getElementById('products-recipe-list');
+            container.innerHTML = products.map(prod => {
+                const cogs = calculateProductCost(prod);
+                const profitMargin = prod.price > 0 ? (((prod.price - cogs) / prod.price) * 100).toFixed(1) : 0;
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600">${prod.category}</span>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-800 mt-1">${prod.name}</h3>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-base sm:text-lg font-bold text-slate-900">₱${prod.price.toFixed(2)}</p>
+                                <p class="text-xs text-slate-400">COGS: <span class="text-amber-600 font-medium">₱${cogs.toFixed(2)}</span></p>
+                            </div>
+                        </div>
+
+                        <!-- BOM / Recipe Card List -->
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                            <div class="flex justify-between text-xs font-bold text-slate-400 uppercase mb-2">
+                                <span>Recipe Ingredients</span>
+                                <span>Qty Used</span>
+                            </div>
+                            <ul class="space-y-1.5 text-xs divide-y divide-slate-100">
+                                ${prod.recipe.map(r => {
+                                    const ing = ingredients.find(i => i.id === r.ingredientId);
+                                    const cost = ing ? (ing.cost * r.qty).toFixed(2) : '0.00';
+                                    return `
+                                        <div class="flex justify-between items-center pt-1">
+                                            <span class="text-slate-700 font-medium">${ing ? ing.name : 'Unknown Ingredient'}</span>
+                                            <span class="font-mono text-slate-600">${r.qty} ${ing ? ing.unit : ''} (₱${cost})</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </ul>
+                        </div>
+
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+                            <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                                Margin: ${profitMargin}%
+                            </span>
+                            <div class="space-x-2">
+                                <button onclick="openProductModal('${prod.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+                                    <i class="fa-solid fa-pen-to-square mr-1"></i> Edit Recipe
+                                </button>
+                                <button onclick="deleteProduct('${prod.id}')" class="px-2.5 py-1.5 hover:bg-rose-50 text-rose-500 hover:text-rose-700 rounded-lg text-xs transition-colors">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openProductModal(id = null) {
+            const rowsContainer = document.getElementById('recipe-rows-container');
+            rowsContainer.innerHTML = '';
+
+            if (id) {
+                const prod = products.find(p => p.id === id);
+                document.getElementById('product-modal-title').innerText = "Edit Product & Recipe";
+                document.getElementById('prod-id').value = prod.id;
+                document.getElementById('prod-name').value = prod.name;
+                document.getElementById('prod-category').value = prod.category;
+                document.getElementById('prod-price').value = prod.price;
+
+                prod.recipe.forEach(r => addRecipeRow(r.ingredientId, r.qty));
+            } else {
+                document.getElementById('product-modal-title').innerText = "Create New Product";
+                document.getElementById('prod-id').value = '';
+                document.getElementById('form-product').reset();
+                addRecipeRow();
+            }
+
+            openModal('modal-product');
+        }
+
+        function addRecipeRow(selectedIngId = '', qty = 1) {
+            const container = document.getElementById('recipe-rows-container');
+            const rowId = 'row_' + Math.random().toString(36).substring(2, 9);
+
+            const div = document.createElement('div');
+            div.id = rowId;
+            div.className = 'flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200';
+
+            const options = ingredients.map(i => 
+                `<option value="${i.id}" ${i.id === selectedIngId ? 'selected' : ''}>${i.name} (${i.unit}) - ₱${i.cost}/unit</option>`
+            ).join('');
+
+            div.innerHTML = `
+                <select class="recipe-ing-select flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    ${options}
+                </select>
+                <input type="number" step="0.01" value="${qty}" class="recipe-ing-qty w-20 sm:w-24 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Qty">
+                <button type="button" onclick="document.getElementById('${rowId}').remove()" class="p-1.5 text-slate-400 hover:text-rose-600 transition-colors">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            `;
+
+            container.appendChild(div);
+        }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const name = document.getElementById('prod-name').value;
+            const category = document.getElementById('prod-category').value;
+            const price = parseFloat(document.getElementById('prod-price').value);
+
+            const rows = document.querySelectorAll('#recipe-rows-container > div');
+            let recipe = [];
+
+            rows.forEach(row => {
+                const ingId = row.querySelector('.recipe-ing-select').value;
+                const qty = parseFloat(row.querySelector('.recipe-ing-qty').value);
+                if (ingId && qty > 0) {
+                    recipe.push({ ingredientId: ingId, qty: qty });
+                }
+            });
+
+            if (recipe.length === 0) {
+                alert("Please add at least one ingredient to the recipe!");
+                return;
+            }
+
+            if (id) {
+                const prod = products.find(p => p.id === id);
+                Object.assign(prod, { name, category, price, recipe });
+                showToast("Product updated", "success");
+            } else {
+                const newProd = {
+                    id: 'prod_' + Date.now(),
+                    name, category, price, recipe
+                };
+                products.push(newProd);
+                showToast("New product created", "success");
+            }
+
+            saveData();
+            closeModal('modal-product');
+            renderProductsList();
+            renderCategoryFilters();
+            renderPosProducts();
+        }
+
+        function deleteProduct(id) {
+            if (confirm("Delete this product?")) {
+                products = products.filter(p => p.id !== id);
+                saveData();
+                renderProductsList();
+                renderCategoryFilters();
+                renderPosProducts();
+                showToast("Product deleted", "info");
+            }
+        }
+
+        // --- ANALYTICS & FINANCIAL DASHBOARD ---
+        let analyticsStartDate = '';
+        let analyticsEndDate = '';
+
+        function getAnalyticsFilteredData() {
+            const start = analyticsStartDate ? new Date(`${analyticsStartDate}T00:00:00`) : null;
+            const end = analyticsEndDate ? new Date(`${analyticsEndDate}T23:59:59.999`) : null;
+            const filteredSales = sales.filter(s => {
+                const d = new Date(s.timestamp);
+                return (!start || d >= start) && (!end || d <= end);
+            });
+            const filteredExpenses = expenses.filter(e => {
+                const d = new Date(e.date);
+                return (!start || d >= start) && (!end || d <= end);
+            });
+            return { filteredSales, filteredExpenses };
+        }
+
+        function applyAnalyticsDateRange() {
+            const start = document.getElementById('analytics-start-date').value;
+            const end = document.getElementById('analytics-end-date').value;
+            if (start && end && start > end) {
+                document.getElementById('analytics-date-error').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('analytics-date-error').classList.add('hidden');
+            analyticsStartDate = start;
+            analyticsEndDate = end;
+            renderAnalytics();
+        }
+
+        function resetAnalyticsDateRange() {
+            analyticsStartDate = '';
+            analyticsEndDate = '';
+            document.getElementById('analytics-start-date').value = '';
+            document.getElementById('analytics-end-date').value = '';
+            document.getElementById('analytics-date-error').classList.add('hidden');
+            renderAnalytics();
+        }
+
+        function getDailyIngredientUsage(filteredSales) {
+            const grouped = {};
+            filteredSales.forEach(sale => {
+                const day = new Date(sale.timestamp).toLocaleDateString('en-CA');
+                (sale.ingredientLogs || []).forEach(log => {
+                    const key = `${day}||${log.ingredientId || log.name}||${log.unit || ''}`;
+                    if (!grouped[key]) grouped[key] = { date: day, ingredientId: log.ingredientId || '', name: log.name || 'Unknown ingredient', unit: log.unit || '', qtyUsed: 0, totalCost: 0 };
+                    grouped[key].qtyUsed += Number(log.qtyUsed || 0);
+                    grouped[key].totalCost += Number(log.totalCost || 0);
+                });
+            });
+            return Object.values(grouped).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+        }
+
+        function renderIngredientUsageReport(filteredSales) {
+            const rows = getDailyIngredientUsage(filteredSales);
+            const tbody = document.getElementById('ingredient-usage-body');
+            const rangeLabel = analyticsStartDate || analyticsEndDate
+                ? `Selected range: ${analyticsStartDate || 'earliest date'} to ${analyticsEndDate || 'latest date'}`
+                : 'All recorded dates';
+            document.getElementById('ingredient-usage-range-label').innerText = rangeLabel;
+            document.getElementById('ingredient-usage-total-label').innerText = `${rows.length} date-and-ingredient entries`;
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-slate-400">No recorded ingredient usage for this date range.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(r => `<tr class="hover:bg-slate-50"><td class="p-4 whitespace-nowrap">${r.date}</td><td class="p-4 font-medium text-slate-800">${r.name}</td><td class="p-4 font-mono">${r.qtyUsed.toLocaleString(undefined, { maximumFractionDigits: 4 })}</td><td class="p-4">${r.unit}</td><td class="p-4 font-mono">₱${r.totalCost.toFixed(2)}</td></tr>`).join('');
+        }
+
+        function csvEscape(value) {
+            const text = String(value ?? '');
+            return `"${text.replace(/"/g, '""')}"`;
+        }
+
+        function downloadIngredientUsageReport() {
+            const { filteredSales } = getAnalyticsFilteredData();
+            const rows = getDailyIngredientUsage(filteredSales);
+            if (!rows.length) {
+                showToast('No recorded ingredient usage in the selected date range.', 'error');
+                return;
+            }
+            const headers = ['Date', 'Ingredient', 'Total Quantity Used', 'Unit', 'Estimated Ingredient COGS (PHP)'];
+            const csvRows = [headers, ...rows.map(r => [r.date, r.name, Number(r.qtyUsed.toFixed(4)), r.unit, Number(r.totalCost.toFixed(2))])];
+            const csv = '\uFEFF' + csvRows.map(row => row.map(csvEscape).join(',')).join('\r\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const start = analyticsStartDate || 'all-dates';
+            const end = analyticsEndDate || 'all-dates';
+            link.href = url;
+            link.download = `MD-Refreshments-Ingredient-Usage-${start}-to-${end}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function renderAnalytics() {
+            const { filteredSales, filteredExpenses } = getAnalyticsFilteredData();
+            const totalRev = filteredSales.reduce((acc, s) => acc + Number(s.revenue || 0), 0);
+            const totalCogs = filteredSales.reduce((acc, s) => acc + Number(s.cogs || 0), 0);
+            const totalExp = filteredExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+            const grossProfit = totalRev - totalCogs;
+            const netProfit = grossProfit - totalExp;
+            const netMargin = totalRev > 0 ? ((netProfit / totalRev) * 100).toFixed(1) : 0;
+
+            document.getElementById('kpi-revenue').innerText = `₱${totalRev.toFixed(2)}`;
+            document.getElementById('kpi-cogs').innerText = `₱${totalCogs.toFixed(2)}`;
+            document.getElementById('kpi-expenses').innerText = `₱${totalExp.toFixed(2)}`;
+            document.getElementById('kpi-profit').innerText = `₱${netProfit.toFixed(2)}`;
+            document.getElementById('kpi-profit').className = `text-lg sm:text-2xl font-bold truncate ${netProfit >= 0 ? 'text-slate-800' : 'text-rose-600'}`;
+            document.getElementById('kpi-margin').innerText = `${netMargin}%`;
+
+            const rangeLabel = document.getElementById('analytics-range-label');
+            rangeLabel.innerText = analyticsStartDate || analyticsEndDate
+                ? `Showing ${analyticsStartDate || 'earliest date'} to ${analyticsEndDate || 'latest date'} · ${filteredSales.length} sales · ${filteredExpenses.length} expenses`
+                : `Showing all recorded dates · ${filteredSales.length} sales · ${filteredExpenses.length} expenses`;
+
+            renderHistoryTable(filteredSales);
+            renderIngredientUsageReport(filteredSales);
+            renderCharts(totalRev, totalCogs, totalExp, netProfit, filteredSales);
+        }
+
+        function renderHistoryTable(filteredSales = sales) {
+            const tbody = document.getElementById('sales-history-body');
+            if (filteredSales.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">No sales found for this date range.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filteredSales.map(s => {
+                const dateStr = new Date(s.timestamp).toLocaleString();
+                const itemCount = s.items.reduce((acc, i) => acc + i.qty, 0);
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="p-4 cursor-pointer" onclick="openOrderDetailModal('${s.id}')">
+                            <span class="font-bold text-slate-800">${s.id}</span>
+                            <div class="text-xs text-slate-400">${dateStr}</div>
+                        </td>
+                        <td class="p-4 text-slate-600 font-medium cursor-pointer" onclick="openOrderDetailModal('${s.id}')">
+                            ${itemCount} Items
+                        </td>
+                        <td class="p-4 font-mono font-semibold text-slate-800 cursor-pointer" onclick="openOrderDetailModal('${s.id}')">₱${s.revenue.toFixed(2)}</td>
+                        <td class="p-4 font-mono text-amber-600 font-medium cursor-pointer" onclick="openOrderDetailModal('${s.id}')">₱${s.cogs.toFixed(2)}</td>
+                        <td class="p-4 font-mono font-bold text-emerald-600 cursor-pointer" onclick="openOrderDetailModal('${s.id}')">₱${s.profit.toFixed(2)}</td>
+                        <td class="p-4 text-right space-x-1">
+                            <button onclick="openOrderDetailModal('${s.id}')" title="View Details" class="px-2 py-1.5 text-slate-400 hover:text-indigo-600 rounded-lg transition-colors">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                            <button onclick="promptDeleteOrder('${s.id}')" title="Delete Order" class="px-2 py-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openOrderDetailModal(orderId) {
+            const sale = sales.find(s => s.id === orderId);
+            if (!sale) return;
+
+            document.getElementById('order-detail-id').innerText = sale.id;
+            document.getElementById('order-detail-date').innerText = new Date(sale.timestamp).toLocaleString();
+
+            const itemsContainer = document.getElementById('order-detail-items');
+            itemsContainer.innerHTML = sale.items.map(i => `
+                <li class="py-2 flex justify-between">
+                    <div>
+                        <span class="font-medium text-slate-800">${i.name}</span>
+                        <span class="text-slate-400 text-xs"> x${i.qty}</span>
+                    </div>
+                    <span class="font-mono text-slate-700">₱${(i.price * i.qty).toFixed(2)}</span>
+                </li>
+            `).join('');
+
+            const ingContainer = document.getElementById('order-detail-ingredients');
+            ingContainer.innerHTML = sale.ingredientLogs.length ? sale.ingredientLogs.map(ing => `
+                <div class="flex justify-between items-center text-slate-600">
+                    <span>${ing.name} (-${ing.qtyUsed} ${ing.unit})</span>
+                    <span class="text-amber-700 font-bold">₱${ing.totalCost.toFixed(3)}</span>
+                </div>
+            `).join('') : '<p class="text-slate-400">No ingredient log recorded.</p>';
+
+            document.getElementById('order-detail-profit').innerText = `₱${sale.profit.toFixed(2)}`;
+
+            const deleteBtn = document.getElementById('order-detail-delete-btn');
+            deleteBtn.onclick = () => {
+                closeModal('modal-order-detail');
+                promptDeleteOrder(sale.id);
+            };
+
+            openModal('modal-order-detail');
+        }
+
+        function promptDeleteOrder(orderId) {
+            pendingDeleteOrderId = orderId;
+            document.getElementById('delete-order-id-label').innerText = `Target Order: ${orderId}`;
+            openModal('modal-delete-order');
+        }
+
+        function confirmDeleteOrder() {
+            if (!pendingDeleteOrderId) return;
+
+            const orderIndex = sales.findIndex(s => s.id === pendingDeleteOrderId);
+            if (orderIndex === -1) {
+                closeModal('modal-delete-order');
+                return;
+            }
+
+            const targetOrder = sales[orderIndex];
+            const actionOption = document.querySelector('input[name="stock-action"]:checked').value;
+
+            if (actionOption === 'restore') {
+                targetOrder.ingredientLogs.forEach(log => {
+                    const ing = ingredients.find(i => i.id === log.ingredientId);
+                    if (ing) {
+                        ing.stock += log.qtyUsed;
+                    }
+                });
+            }
+
+            sales.splice(orderIndex, 1);
+            saveData();
+
+            renderAnalytics();
+            renderInventoryTable();
+            renderPosProducts();
+            closeModal('modal-delete-order');
+
+            showToast(`Order ${pendingDeleteOrderId} deleted`, 'info');
+            pendingDeleteOrderId = null;
+        }
+
+        function renderCharts(revenue, cogs, expensesVal, netProfit, filteredSales = sales) {
+            // Chart 1: Revenue vs Cost vs Expenses
+            const ctx1 = document.getElementById('chart-sales-cogs').getContext('2d');
+            if (salesChart) salesChart.destroy();
+
+            salesChart = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['Financial Breakdown'],
+                    datasets: [
+                        { label: 'Revenue (₱)', data: [revenue], backgroundColor: '#6366f1' },
+                        { label: 'COGS (₱)', data: [cogs], backgroundColor: '#f59e0b' },
+                        { label: 'Expenses (₱)', data: [expensesVal], backgroundColor: '#f43f5e' },
+                        { label: 'Net Profit (₱)', data: [netProfit], backgroundColor: '#10b981' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+
+            // Chart 2: Top Selling Items
+            const itemCounts = {};
+            filteredSales.forEach(s => {
+                s.items.forEach(i => {
+                    itemCounts[i.name] = (itemCounts[i.name] || 0) + i.qty;
+                });
+            });
+
+            const labels = Object.keys(itemCounts);
+            const data = Object.values(itemCounts);
+
+            const ctx2 = document.getElementById('chart-top-products').getContext('2d');
+            if (productsChart) productsChart.destroy();
+
+            productsChart = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: labels.length ? labels : ['No Sales Recorded'],
+                    datasets: [{
+                        data: data.length ? data : [1],
+                        backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        // --- UTILITIES & MODAL HELPERS ---
+
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const bgColors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            toast.className = `${bgColors[type]} text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 pointer-events-auto transition-all transform duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
